@@ -1,20 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { REVIEWS, type Review } from './data'
 
 /* The red board's filmstrip speed, ~50 px/s, constant — no easing, no hover pause. */
 const SPEED = 48
 const GAP = 4
+/* Red changeover card (the solid scarlet "Mood Board" card in the reference)
+   sweeps across every 30s and swaps the review order underneath it. */
+const SWEEP_EVERY_MS = 30000
 
 function Stars() {
   return <span className="stars">★★★★★</span>
 }
 
-function ReviewCard({ review, tall }: { review: Review; tall?: boolean }) {
+function ReviewCard({
+  review,
+  sizeClass,
+  large,
+}: {
+  review: Review
+  sizeClass: string
+  large?: boolean
+}) {
   return (
-    <article className={`review-card ${tall ? 'h-[220px] w-[150px] md:h-[300px] md:w-[210px]' : 'h-[140px] w-[240px] md:h-[170px] md:w-[300px]'}`}>
+    <article className={`review-card ${sizeClass}`}>
       <Stars />
-      <p className="quote">{review.quote}</p>
+      <p className={`quote ${large ? 'text-[15px] leading-relaxed' : ''}`}>{review.quote}</p>
       <footer className="flex items-center gap-2.5">
         <span className="avatar">{review.initials}</span>
         <span className="min-w-0">
@@ -26,12 +37,34 @@ function ReviewCard({ review, tall }: { review: Review; tall?: boolean }) {
   )
 }
 
+/* Mixed-size collage, measured from the reference board:
+   top/bottom = wide landscape tiles of varying widths;
+   sides = tall portrait tiles (one big + one shorter on the left, two tall on the right). */
+const TOP_SIZES = [
+  'h-[140px] w-[200px] md:h-[170px] md:w-[360px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[280px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[340px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[260px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[300px]',
+]
+const BOTTOM_SIZES = [
+  'h-[140px] w-[200px] md:h-[170px] md:w-[300px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[360px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[280px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[340px]',
+  'h-[140px] w-[200px] md:h-[170px] md:w-[260px]',
+]
+const LEFT_SIZES = ['h-[330px] w-[240px]', 'h-[220px] w-[240px]']
+const RIGHT_SIZES = ['h-[300px] w-[240px]', 'h-[300px] w-[240px]']
+
 export default function App() {
   const [reducedMotion] = useState(
     () =>
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
+  const [sweeping, setSweeping] = useState(false)
+  const [offset, setOffset] = useState(0)
 
   // One track + one half per strip; the wrap length is the half's size + the seam gap.
   const topTrack = useRef<HTMLDivElement>(null)
@@ -85,10 +118,36 @@ export default function App() {
     return () => cancelAnimationFrame(raf)
   }, [reducedMotion])
 
-  const topItems = REVIEWS.slice(0, 8)
-  const bottomItems = REVIEWS.slice(4, 12)
-  const leftItems = REVIEWS.slice(0, 4)
-  const rightItems = REVIEWS.slice(8, 12)
+  // Red changeover sweep: panel slides in, the review order swaps under cover, panel slides out.
+  useEffect(() => {
+    if (reducedMotion) return
+    let t1 = 0
+    let t2 = 0
+    const iv = window.setInterval(() => {
+      setSweeping(true)
+      t1 = window.setTimeout(() => setOffset((o) => (o === 0 ? 6 : 0)), 800)
+      t2 = window.setTimeout(() => setSweeping(false), 2200)
+    }, SWEEP_EVERY_MS)
+    return () => {
+      window.clearInterval(iv)
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+  }, [reducedMotion])
+
+  const at = (i: number) => REVIEWS[(i + offset) % REVIEWS.length]
+  const topItems = [0, 1, 2, 3, 4]
+  const bottomItems = [5, 6, 7, 8, 9]
+  const leftItems = [10, 11]
+  const rightItems = [2, 7]
+
+  const half = (items: number[], sizes: string[], tall?: boolean) => (
+    <>
+      {items.map((idx, i) => (
+        <ReviewCard key={idx} review={at(idx)} sizeClass={sizes[i]} large={tall} />
+      ))}
+    </>
+  )
 
   return (
     <main className="relative h-[100svh] w-full overflow-hidden bg-black text-white">
@@ -96,14 +155,10 @@ export default function App() {
       <div className="absolute inset-x-0 top-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
         <div ref={topTrack} className="flex gap-1 will-change-transform">
           <div ref={topHalf} className="flex gap-1">
-            {topItems.map((r, i) => (
-              <ReviewCard key={i} review={r} />
-            ))}
+            {half(topItems, TOP_SIZES)}
           </div>
           <div className="flex gap-1" aria-hidden>
-            {topItems.map((r, i) => (
-              <ReviewCard key={i} review={r} />
-            ))}
+            {half(topItems, TOP_SIZES)}
           </div>
         </div>
       </div>
@@ -112,53 +167,41 @@ export default function App() {
       <div className="absolute inset-x-0 bottom-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
         <div ref={bottomTrack} className="flex gap-1 will-change-transform">
           <div ref={bottomHalf} className="flex gap-1">
-            {bottomItems.map((r, i) => (
-              <ReviewCard key={i} review={r} />
-            ))}
+            {half(bottomItems, BOTTOM_SIZES)}
           </div>
           <div className="flex gap-1" aria-hidden>
-            {bottomItems.map((r, i) => (
-              <ReviewCard key={i} review={r} />
-            ))}
+            {half(bottomItems, BOTTOM_SIZES)}
           </div>
         </div>
       </div>
 
       {/* Left strip — travels UP (above the horizontal strips at the corners).
           Desktop only: on phones the rectangle collapses to the two rows + centre. */}
-      <div className="absolute bottom-[140px] left-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[210px]">
+      <div className="absolute bottom-[140px] left-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[240px]">
         <div ref={leftTrack} className="flex flex-col gap-1 will-change-transform">
           <div ref={leftHalf} className="flex flex-col gap-1">
-            {leftItems.map((r, i) => (
-              <ReviewCard key={i} review={r} tall />
-            ))}
+            {half(leftItems, LEFT_SIZES, true)}
           </div>
           <div className="flex flex-col gap-1" aria-hidden>
-            {leftItems.map((r, i) => (
-              <ReviewCard key={i} review={r} tall />
-            ))}
+            {half(leftItems, LEFT_SIZES, true)}
           </div>
         </div>
       </div>
 
       {/* Right strip — travels DOWN (desktop only, same as left) */}
-      <div className="absolute bottom-[140px] right-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[210px]">
+      <div className="absolute bottom-[140px] right-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[240px]">
         <div ref={rightTrack} className="flex flex-col gap-1 will-change-transform">
           <div ref={rightHalf} className="flex flex-col gap-1">
-            {rightItems.map((r, i) => (
-              <ReviewCard key={i} review={r} tall />
-            ))}
+            {half(rightItems, RIGHT_SIZES, true)}
           </div>
           <div className="flex flex-col gap-1" aria-hidden>
-            {rightItems.map((r, i) => (
-              <ReviewCard key={i} review={r} tall />
-            ))}
+            {half(rightItems, RIGHT_SIZES, true)}
           </div>
         </div>
       </div>
 
       {/* Fixed centre — the void the loop travels around */}
-      <div className="pointer-events-none absolute bottom-[140px] left-0 right-0 top-[140px] z-10 flex items-center justify-center md:bottom-[170px] md:left-[210px] md:right-[210px] md:top-[170px]">
+      <div className="pointer-events-none absolute bottom-[140px] left-0 right-0 top-[140px] z-10 flex items-center justify-center md:bottom-[170px] md:left-[240px] md:right-[240px] md:top-[170px]">
         <motion.div
           className="max-w-xl px-4 text-center"
           initial={{ opacity: 0, y: 18 }}
@@ -197,6 +240,30 @@ export default function App() {
           </p>
         </motion.div>
       </div>
+
+      {/* Solid scarlet changeover card — your second screenshot. Sweeps in, the
+          review order swaps underneath it, then it sweeps out. */}
+      <AnimatePresence>
+        {sweeping && (
+          <motion.div
+            key="sweep"
+            className="absolute inset-0 z-30 flex items-center justify-center bg-[#ff1e3c]"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
+          >
+            <div className="px-4 text-center">
+              <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
+                Reviews
+              </p>
+              <p className="mt-2 font-extrabold leading-none text-black" style={{ fontSize: 'clamp(2.5rem, 7vw, 5.5rem)' }}>
+                Word of mouth
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   )
 }
