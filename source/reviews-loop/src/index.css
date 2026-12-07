@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --color-scarlet: #ff1e3c;
+}
+
+html, body, #root {
+  height: 100%;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+::selection { background: #ff1e3c; color: #fff; }
+
+/* Review cards: square corners, hairline black seams — like the red board's tiles. */
+.review-card {
+  background: #160a0c;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.review-card .stars {
+  color: #ff1e3c;
+  font-size: 13px;
+  letter-spacing: 0.18em;
+  line-height: 1;
+}
+
+.review-card .quote {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.review-card .avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: #ff1e3c;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+}
