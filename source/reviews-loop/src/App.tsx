@@ -72,7 +72,9 @@ export default function App() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
-  const [opened, setOpened] = useState(false)
+  /* Entrance phases: full red cover → shrinks into the centred red rectangle
+     inside the frame → holds red → fades to the normal black section. */
+  const [phase, setPhase] = useState<'full' | 'rect' | 'gone'>('full')
   const sectionRef = useRef<HTMLElement>(null)
 
   // One track + one half per strip; the wrap length is the half's size + the seam gap.
@@ -137,25 +139,31 @@ export default function App() {
     return stop
   }, [reducedMotion])
 
-  // The red cover opens once, when the reviews section is scrolled into view.
+  // The red cover runs once, when the reviews section is scrolled into view:
+  // full red → shrinks into the centred rectangle → holds → fades to black.
   useEffect(() => {
     const el = sectionRef.current
     if (!el) return
     if (reducedMotion) {
-      setOpened(true)
+      setPhase('gone')
       return
     }
+    let t = 0
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          setOpened(true)
+          setPhase('rect')
+          t = window.setTimeout(() => setPhase('gone'), 2100)
           io.disconnect()
         }
       },
       { threshold: 0.35 },
     )
     io.observe(el)
-    return () => io.disconnect()
+    return () => {
+      io.disconnect()
+      window.clearTimeout(t)
+    }
   }, [reducedMotion])
 
   const topItems = [0, 1, 2, 3, 4]
@@ -190,7 +198,7 @@ export default function App() {
           The reviews loop
         </h1>
         <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-white/55">
-          Scroll down — the red screen opens on the reviews.
+          Scroll down — the red screen settles into the frame, then clears.
         </p>
         <p className="mt-10 animate-bounce text-[22px] text-white/60">↓</p>
       </header>
@@ -264,7 +272,7 @@ export default function App() {
           <motion.div
             className="max-w-xl px-4 text-center"
             initial={{ opacity: 0, y: 18 }}
-            animate={opened ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+            animate={phase === 'gone' ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
             transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
           >
             <p className="text-[11px] font-semibold uppercase tracking-[0.45em] text-[#ff1e3c] md:text-xs">
@@ -300,63 +308,38 @@ export default function App() {
           </motion.div>
         </div>
 
-        {/* The red "Word of mouth" screen — a centred rectangle INSIDE the frame,
-            like the reference's red title card (black margins all around it, the
-            loop gliding visibly around it). On scroll into view it splits open
-            in the middle and slides apart, tearing the title in two, and fades
-            away — revealing the centre underneath. */}
-        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-          <div className="relative h-[55%] w-[min(62%,760px)]">
-            <motion.div
-              data-cover-half="left"
-              className="absolute inset-y-0 left-0 w-1/2 overflow-hidden bg-[#ff1e3c]"
-              initial={{ x: '0%', opacity: 1 }}
-              animate={
-                opened ? { x: '-170%', opacity: 0 } : { x: '0%', opacity: 1 }
-              }
-              transition={{
-                x: { duration: 0.9, ease: [0.65, 0, 0.35, 1] },
-                opacity: { duration: 0.4, delay: 0.5 },
-              }}
+        {/* The red "Word of mouth" screen. It starts as a full red cover over the
+            section; on scroll it shrinks INTO the frame — a centred red rectangle
+            (black margins all around, loop visible around it) — holds red for a
+            beat, then fades away to the normal black section. */}
+        <motion.div
+          data-cover="screen"
+          className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[#ff1e3c]"
+          initial={{ clipPath: 'inset(0% 0% 0% 0%)', opacity: 1 }}
+          animate={{
+            clipPath:
+              phase === 'full'
+                ? 'inset(0% 0% 0% 0%)'
+                : 'inset(22.5% 19% 22.5% 19%)',
+            opacity: phase === 'gone' ? 0 : 1,
+          }}
+          transition={{
+            clipPath: { duration: 0.9, ease: [0.65, 0, 0.35, 1] },
+            opacity: { duration: 0.7 },
+          }}
+        >
+          <div className="px-4 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
+              Reviews
+            </p>
+            <p
+              className="mt-2 whitespace-nowrap font-extrabold leading-none text-black"
+              style={{ fontSize: 'clamp(1.6rem, 5vw, 4rem)' }}
             >
-              <div className="absolute left-0 top-0 flex h-full w-[200%] flex-col items-center justify-center px-4 text-center">
-                <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
-                  Reviews
-                </p>
-                <p
-                  className="mt-2 whitespace-nowrap font-extrabold leading-none text-black"
-                  style={{ fontSize: 'clamp(1.6rem, 5vw, 4rem)' }}
-                >
-                  Word of mouth
-                </p>
-              </div>
-            </motion.div>
-            <motion.div
-              data-cover-half="right"
-              className="absolute inset-y-0 right-0 w-1/2 overflow-hidden bg-[#ff1e3c]"
-              initial={{ x: '0%', opacity: 1 }}
-              animate={
-                opened ? { x: '170%', opacity: 0 } : { x: '0%', opacity: 1 }
-              }
-              transition={{
-                x: { duration: 0.9, ease: [0.65, 0, 0.35, 1] },
-                opacity: { duration: 0.4, delay: 0.5 },
-              }}
-            >
-              <div className="absolute right-0 top-0 flex h-full w-[200%] flex-col items-center justify-center px-4 text-center">
-                <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
-                  Reviews
-                </p>
-                <p
-                  className="mt-2 whitespace-nowrap font-extrabold leading-none text-black"
-                  style={{ fontSize: 'clamp(1.6rem, 5vw, 4rem)' }}
-                >
-                  Word of mouth
-                </p>
-              </div>
-            </motion.div>
+              Word of mouth
+            </p>
           </div>
-        </div>
+        </motion.div>
       </section>
 
       {/* Footer below — so there is room to scroll past the section */}
