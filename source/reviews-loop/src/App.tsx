@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { REVIEWS, type Review } from './data'
+import { startSmoke } from './smoke'
 
 /* The red board's filmstrip speed — slow, stately gallery drift, constant —
    no easing, no hover pause. */
@@ -84,6 +85,7 @@ export default function App() {
   const rightTrack = useRef<HTMLDivElement>(null)
   const rightHalf = useRef<HTMLDivElement>(null)
   const wraps = useRef({ top: 0, bottom: 0, left: 0, right: 0 })
+  const smokeRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const measure = () => {
@@ -124,6 +126,15 @@ export default function App() {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
+  }, [reducedMotion])
+
+  // Random red smoke drifting behind the centre title (off under reduced motion).
+  useEffect(() => {
+    if (reducedMotion) return
+    const canvas = smokeRef.current
+    if (!canvas) return
+    const stop = startSmoke(canvas)
+    return stop
   }, [reducedMotion])
 
   // The red cover opens once, when the reviews section is scrolled into view.
@@ -239,6 +250,14 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {/* Red smoke — above the strips, below the centre text, so the title
+            stays crisp over the billowing clouds like in the reference */}
+        <canvas
+          ref={smokeRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
+        />
 
         {/* Fixed centre — the void the loop travels around */}
         <div className="pointer-events-none absolute bottom-[140px] left-0 right-0 top-[140px] z-10 flex items-center justify-center md:bottom-[170px] md:left-[240px] md:right-[240px] md:top-[170px]">
