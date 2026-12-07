@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { REVIEWS, type Review } from './data'
 
 /* The red board's filmstrip speed — slow, stately gallery drift, constant —
    no easing, no hover pause. */
 const SPEED = 32
 const GAP = 4
-/* Red changeover card (the solid scarlet "Mood Board" card in the reference)
-   sweeps across every 20s and swaps the review order underneath it. */
-const SWEEP_EVERY_MS = 20000
 
 function Stars() {
   return <span className="stars">★★★★★</span>
@@ -74,8 +71,8 @@ export default function App() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   )
-  const [sweeping, setSweeping] = useState(false)
-  const [offset, setOffset] = useState(0)
+  const [opened, setOpened] = useState(false)
+  const sectionRef = useRef<HTMLElement>(null)
 
   // One track + one half per strip; the wrap length is the half's size + the seam gap.
   const topTrack = useRef<HTMLDivElement>(null)
@@ -129,24 +126,27 @@ export default function App() {
     return () => cancelAnimationFrame(raf)
   }, [reducedMotion])
 
-  // Red changeover sweep: panel slides in, the review order swaps under cover, panel slides out.
+  // The red cover opens once, when the reviews section is scrolled into view.
   useEffect(() => {
-    if (reducedMotion) return
-    let t1 = 0
-    let t2 = 0
-    const iv = window.setInterval(() => {
-      setSweeping(true)
-      t1 = window.setTimeout(() => setOffset((o) => (o === 0 ? 6 : 0)), 800)
-      t2 = window.setTimeout(() => setSweeping(false), 2200)
-    }, SWEEP_EVERY_MS)
-    return () => {
-      window.clearInterval(iv)
-      window.clearTimeout(t1)
-      window.clearTimeout(t2)
+    const el = sectionRef.current
+    if (!el) return
+    if (reducedMotion) {
+      setOpened(true)
+      return
     }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setOpened(true)
+          io.disconnect()
+        }
+      },
+      { threshold: 0.35 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
   }, [reducedMotion])
 
-  const at = (i: number) => REVIEWS[(i + offset) % REVIEWS.length]
   const topItems = [0, 1, 2, 3, 4]
   const bottomItems = [5, 6, 7, 8, 9]
   const leftItems = [10, 11, 5, 3]
@@ -155,128 +155,161 @@ export default function App() {
   const half = (items: number[], sizes: string[], tall?: boolean) => (
     <>
       {items.map((idx, i) => (
-        <ReviewCard key={idx} review={at(idx)} sizeClass={sizes[i]} large={tall} />
+        <ReviewCard key={idx} review={REVIEWS[idx]} sizeClass={sizes[i]} large={tall} />
       ))}
     </>
   )
 
   return (
-    <main className="relative h-[100svh] w-full overflow-hidden bg-black text-white">
-      {/* Top strip — travels RIGHT */}
-      <div className="absolute inset-x-0 top-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
-        <div ref={topTrack} className="flex gap-1 will-change-transform">
-          <div ref={topHalf} className="flex gap-1">
-            {half(topItems, TOP_SIZES)}
-          </div>
-          <div className="flex gap-1" aria-hidden>
-            {half(topItems, TOP_SIZES)}
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom strip — travels LEFT */}
-      <div className="absolute inset-x-0 bottom-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
-        <div ref={bottomTrack} className="flex gap-1 will-change-transform">
-          <div ref={bottomHalf} className="flex gap-1">
-            {half(bottomItems, BOTTOM_SIZES)}
-          </div>
-          <div className="flex gap-1" aria-hidden>
-            {half(bottomItems, BOTTOM_SIZES)}
-          </div>
-        </div>
-      </div>
-
-      {/* Left strip — travels UP, full height so its cards cross the corner cells
-          visibly (like the reference's wax seal sitting in the top-left corner),
-          painting over the horizontal strips at the corners.
-          Desktop only: on phones the rectangle collapses to the two rows + centre. */}
-      <div className="absolute bottom-0 left-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
-        <div ref={leftTrack} className="flex flex-col gap-1 will-change-transform">
-          <div ref={leftHalf} className="flex flex-col gap-1">
-            {half(leftItems, LEFT_SIZES, true)}
-          </div>
-          <div className="flex flex-col gap-1" aria-hidden>
-            {half(leftItems, LEFT_SIZES, true)}
-          </div>
-        </div>
-      </div>
-
-      {/* Right strip — travels DOWN, full height, same corner-crossing as left */}
-      <div className="absolute bottom-0 right-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
-        <div ref={rightTrack} className="flex flex-col gap-1 will-change-transform">
-          <div ref={rightHalf} className="flex flex-col gap-1">
-            {half(rightItems, RIGHT_SIZES, true)}
-          </div>
-          <div className="flex flex-col gap-1" aria-hidden>
-            {half(rightItems, RIGHT_SIZES, true)}
-          </div>
-        </div>
-      </div>
-
-      {/* Fixed centre — the void the loop travels around */}
-      <div className="pointer-events-none absolute bottom-[140px] left-0 right-0 top-[140px] z-10 flex items-center justify-center md:bottom-[170px] md:left-[240px] md:right-[240px] md:top-[170px]">
-        <motion.div
-          className="max-w-xl px-4 text-center"
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+    <div className="bg-black text-white">
+      {/* Hero above the fold — so "scroll to the reviews" is real */}
+      <header className="flex h-[100svh] flex-col items-center justify-center px-4 text-center">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.45em] text-[#ff1e3c]">
+          KRYAN · Experiment 006
+        </p>
+        <h1
+          className="mt-4 text-white"
+          style={{
+            fontFamily: "'Playfair Display', Georgia, serif",
+            fontWeight: 700,
+            fontSize: 'clamp(2.4rem, 6vw, 4.5rem)',
+            lineHeight: 1.05,
+          }}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-[0.45em] text-[#ff1e3c] md:text-xs">
-            Reviews
-          </p>
-          <h1
-            className="mt-3 text-white"
-            style={{
-              fontFamily: "'Playfair Display', Georgia, serif",
-              fontWeight: 700,
-              fontSize: 'clamp(2.6rem, 6.5vw, 5.2rem)',
-              lineHeight: 1.02,
-            }}
-          >
-            Word of mouth
-          </h1>
-          <p className="mx-auto mt-4 max-w-sm text-[13px] leading-relaxed text-white/55 md:text-sm">
-            Real words from the people we built for — photographers, clinics, institutes and
-            studios.
-          </p>
-          <p className="mt-4 text-[13px] text-white/75">
-            <span className="mr-2 text-[#ff1e3c]">★★★★★</span>5.0 · 40+ projects delivered
-          </p>
-          <button
-            type="button"
-            className="pointer-events-auto mt-6 rounded-full border border-white/50 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.3em] text-white transition-colors duration-200 hover:bg-white hover:text-black"
-          >
-            See all reviews
-          </button>
-          <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-white/25">
-            Experiment 006 — KRYAN
-          </p>
-        </motion.div>
-      </div>
+          The reviews loop
+        </h1>
+        <p className="mt-4 max-w-sm text-[14px] leading-relaxed text-white/55">
+          Scroll down — the red screen opens on the reviews.
+        </p>
+        <p className="mt-10 animate-bounce text-[22px] text-white/60">↓</p>
+      </header>
 
-      {/* Solid scarlet changeover card — your second screenshot. Sweeps in, the
-          review order swaps underneath it, then it sweeps out. */}
-      <AnimatePresence>
-        {sweeping && (
-          <motion.div
-            key="sweep"
-            className="absolute inset-0 z-30 flex items-center justify-center bg-[#ff1e3c]"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ duration: 0.7, ease: [0.65, 0, 0.35, 1] }}
-          >
-            <div className="px-4 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
-                Reviews
-              </p>
-              <p className="mt-2 font-extrabold leading-none text-black" style={{ fontSize: 'clamp(2.5rem, 7vw, 5.5rem)' }}>
-                Word of mouth
-              </p>
+      {/* The reviews section */}
+      <section
+        id="reviews"
+        ref={sectionRef}
+        className="relative h-[100svh] w-full overflow-hidden bg-black"
+      >
+        {/* Top strip — travels RIGHT */}
+        <div className="absolute inset-x-0 top-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
+          <div ref={topTrack} className="flex gap-1 will-change-transform">
+            <div ref={topHalf} className="flex gap-1">
+              {half(topItems, TOP_SIZES)}
             </div>
+            <div className="flex gap-1" aria-hidden>
+              {half(topItems, TOP_SIZES)}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom strip — travels LEFT */}
+        <div className="absolute inset-x-0 bottom-0 z-0 h-[140px] overflow-hidden md:h-[170px]">
+          <div ref={bottomTrack} className="flex gap-1 will-change-transform">
+            <div ref={bottomHalf} className="flex gap-1">
+              {half(bottomItems, BOTTOM_SIZES)}
+            </div>
+            <div className="flex gap-1" aria-hidden>
+              {half(bottomItems, BOTTOM_SIZES)}
+            </div>
+          </div>
+        </div>
+
+        {/* Left strip — travels UP, full height so its cards cross the corner cells
+            visibly, painting over the horizontal strips at the corners.
+            Desktop only: on phones the rectangle collapses to the two rows + centre. */}
+        <div className="absolute bottom-0 left-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
+          <div ref={leftTrack} className="flex flex-col gap-1 will-change-transform">
+            <div ref={leftHalf} className="flex flex-col gap-1">
+              {half(leftItems, LEFT_SIZES, true)}
+            </div>
+            <div className="flex flex-col gap-1" aria-hidden>
+              {half(leftItems, LEFT_SIZES, true)}
+            </div>
+          </div>
+        </div>
+
+        {/* Right strip — travels DOWN, full height, same corner-crossing as left */}
+        <div className="absolute bottom-0 right-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
+          <div ref={rightTrack} className="flex flex-col gap-1 will-change-transform">
+            <div ref={rightHalf} className="flex flex-col gap-1">
+              {half(rightItems, RIGHT_SIZES, true)}
+            </div>
+            <div className="flex flex-col gap-1" aria-hidden>
+              {half(rightItems, RIGHT_SIZES, true)}
+            </div>
+          </div>
+        </div>
+
+        {/* Fixed centre — the void the loop travels around */}
+        <div className="pointer-events-none absolute bottom-[140px] left-0 right-0 top-[140px] z-10 flex items-center justify-center md:bottom-[170px] md:left-[240px] md:right-[240px] md:top-[170px]">
+          <motion.div
+            className="max-w-xl px-4 text-center"
+            initial={{ opacity: 0, y: 18 }}
+            animate={opened ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+            transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-[0.45em] text-[#ff1e3c] md:text-xs">
+              Reviews
+            </p>
+            <h2
+              className="mt-3 text-white"
+              style={{
+                fontFamily: "'Playfair Display', Georgia, serif",
+                fontWeight: 700,
+                fontSize: 'clamp(2.6rem, 6.5vw, 5.2rem)',
+                lineHeight: 1.02,
+              }}
+            >
+              Word of mouth
+            </h2>
+            <p className="mx-auto mt-4 max-w-sm text-[13px] leading-relaxed text-white/55 md:text-sm">
+              Real words from the people we built for — photographers, clinics, institutes and
+              studios.
+            </p>
+            <p className="mt-4 text-[13px] text-white/75">
+              <span className="mr-2 text-[#ff1e3c]">★★★★★</span>5.0 · 40+ projects delivered
+            </p>
+            <button
+              type="button"
+              className="pointer-events-auto mt-6 rounded-full border border-white/50 px-6 py-2.5 text-[11px] font-medium uppercase tracking-[0.3em] text-white transition-colors duration-200 hover:bg-white hover:text-black"
+            >
+              See all reviews
+            </button>
+            <p className="mt-8 text-[10px] uppercase tracking-[0.3em] text-white/25">
+              Experiment 006 — KRYAN
+            </p>
           </motion.div>
-        )}
-      </AnimatePresence>
-    </main>
+        </div>
+
+        {/* Solid scarlet cover — the red "Word of mouth" screen. It sits over the
+            whole section until the section is scrolled into view, then it rolls up
+            like a blind and the loop is revealed underneath, already moving. */}
+        <motion.div
+          className="absolute inset-0 z-30 flex items-center justify-center bg-[#ff1e3c]"
+          initial={{ clipPath: 'inset(0% 0% 0% 0%)' }}
+          animate={{ clipPath: opened ? 'inset(0% 0% 100% 0%)' : 'inset(0% 0% 0% 0%)' }}
+          transition={{ duration: 1.0, ease: [0.65, 0, 0.35, 1] }}
+        >
+          <div className="px-4 text-center">
+            <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
+              Reviews
+            </p>
+            <p
+              className="mt-2 font-extrabold leading-none text-black"
+              style={{ fontSize: 'clamp(2.5rem, 7vw, 5.5rem)' }}
+            >
+              Word of mouth
+            </p>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Footer below — so there is room to scroll past the section */}
+      <footer className="flex h-[40svh] flex-col items-center justify-center px-4 text-center">
+        <p className="text-[11px] uppercase tracking-[0.45em] text-white/35">
+          Crafted by KRYAN
+        </p>
+      </footer>
+    </div>
   )
 }
