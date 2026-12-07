@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { REVIEWS, type Review } from './data'
 
-/* The red board's filmstrip speed, ~50 px/s, constant — no easing, no hover pause. */
-const SPEED = 48
+/* The red board's filmstrip speed — slow, stately gallery drift, constant —
+   no easing, no hover pause. */
+const SPEED = 32
 const GAP = 4
 /* Red changeover card (the solid scarlet "Mood Board" card in the reference)
-   sweeps across every 30s and swaps the review order underneath it. */
-const SWEEP_EVERY_MS = 30000
+   sweeps across every 20s and swaps the review order underneath it. */
+const SWEEP_EVERY_MS = 20000
 
 function Stars() {
   return <span className="stars">★★★★★</span>
@@ -54,8 +55,18 @@ const BOTTOM_SIZES = [
   'h-[140px] w-[200px] md:h-[170px] md:w-[340px]',
   'h-[140px] w-[200px] md:h-[170px] md:w-[260px]',
 ]
-const LEFT_SIZES = ['h-[330px] w-[240px]', 'h-[220px] w-[240px]']
-const RIGHT_SIZES = ['h-[300px] w-[240px]', 'h-[300px] w-[240px]']
+const LEFT_SIZES = [
+  'h-[330px] w-[240px]',
+  'h-[220px] w-[240px]',
+  'h-[300px] w-[240px]',
+  'h-[260px] w-[240px]',
+]
+const RIGHT_SIZES = [
+  'h-[300px] w-[240px]',
+  'h-[300px] w-[240px]',
+  'h-[330px] w-[240px]',
+  'h-[280px] w-[240px]',
+]
 
 export default function App() {
   const [reducedMotion] = useState(
@@ -138,8 +149,8 @@ export default function App() {
   const at = (i: number) => REVIEWS[(i + offset) % REVIEWS.length]
   const topItems = [0, 1, 2, 3, 4]
   const bottomItems = [5, 6, 7, 8, 9]
-  const leftItems = [10, 11]
-  const rightItems = [2, 7]
+  const leftItems = [10, 11, 5, 3]
+  const rightItems = [2, 7, 9, 4]
 
   const half = (items: number[], sizes: string[], tall?: boolean) => (
     <>
@@ -175,9 +186,11 @@ export default function App() {
         </div>
       </div>
 
-      {/* Left strip — travels UP (above the horizontal strips at the corners).
+      {/* Left strip — travels UP, full height so its cards cross the corner cells
+          visibly (like the reference's wax seal sitting in the top-left corner),
+          painting over the horizontal strips at the corners.
           Desktop only: on phones the rectangle collapses to the two rows + centre. */}
-      <div className="absolute bottom-[140px] left-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[240px]">
+      <div className="absolute bottom-0 left-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
         <div ref={leftTrack} className="flex flex-col gap-1 will-change-transform">
           <div ref={leftHalf} className="flex flex-col gap-1">
             {half(leftItems, LEFT_SIZES, true)}
@@ -188,8 +201,8 @@ export default function App() {
         </div>
       </div>
 
-      {/* Right strip — travels DOWN (desktop only, same as left) */}
-      <div className="absolute bottom-[140px] right-0 top-[140px] z-[1] hidden w-[150px] overflow-hidden md:bottom-[170px] md:top-[170px] md:block md:w-[240px]">
+      {/* Right strip — travels DOWN, full height, same corner-crossing as left */}
+      <div className="absolute bottom-0 right-0 top-0 z-[2] hidden overflow-hidden md:block md:w-[240px]">
         <div ref={rightTrack} className="flex flex-col gap-1 will-change-transform">
           <div ref={rightHalf} className="flex flex-col gap-1">
             {half(rightItems, RIGHT_SIZES, true)}
