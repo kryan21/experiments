@@ -281,27 +281,63 @@ export default function App() {
           </motion.div>
         </div>
 
-        {/* Solid scarlet cover — the red "Word of mouth" screen. It sits over the
-            whole section until the section is scrolled into view, then it rolls up
-            like a blind and the loop is revealed underneath, already moving. */}
-        <motion.div
-          className="absolute inset-0 z-30 flex items-center justify-center bg-[#ff1e3c]"
-          initial={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-          animate={{ clipPath: opened ? 'inset(0% 0% 100% 0%)' : 'inset(0% 0% 0% 0%)' }}
-          transition={{ duration: 1.0, ease: [0.65, 0, 0.35, 1] }}
-        >
-          <div className="px-4 text-center">
-            <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
-              Reviews
-            </p>
-            <p
-              className="mt-2 font-extrabold leading-none text-black"
-              style={{ fontSize: 'clamp(2.5rem, 7vw, 5.5rem)' }}
+        {/* The red "Word of mouth" screen — a centred rectangle INSIDE the frame,
+            like the reference's red title card (black margins all around it, the
+            loop gliding visibly around it). On scroll into view it splits open
+            in the middle and slides apart, tearing the title in two, and fades
+            away — revealing the centre underneath. */}
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+          <div className="relative h-[55%] w-[min(62%,760px)]">
+            <motion.div
+              data-cover-half="left"
+              className="absolute inset-y-0 left-0 w-1/2 overflow-hidden bg-[#ff1e3c]"
+              initial={{ x: '0%', opacity: 1 }}
+              animate={
+                opened ? { x: '-170%', opacity: 0 } : { x: '0%', opacity: 1 }
+              }
+              transition={{
+                x: { duration: 0.9, ease: [0.65, 0, 0.35, 1] },
+                opacity: { duration: 0.4, delay: 0.5 },
+              }}
             >
-              Word of mouth
-            </p>
+              <div className="absolute left-0 top-0 flex h-full w-[200%] flex-col items-center justify-center px-4 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
+                  Reviews
+                </p>
+                <p
+                  className="mt-2 whitespace-nowrap font-extrabold leading-none text-black"
+                  style={{ fontSize: 'clamp(1.6rem, 5vw, 4rem)' }}
+                >
+                  Word of mouth
+                </p>
+              </div>
+            </motion.div>
+            <motion.div
+              data-cover-half="right"
+              className="absolute inset-y-0 right-0 w-1/2 overflow-hidden bg-[#ff1e3c]"
+              initial={{ x: '0%', opacity: 1 }}
+              animate={
+                opened ? { x: '170%', opacity: 0 } : { x: '0%', opacity: 1 }
+              }
+              transition={{
+                x: { duration: 0.9, ease: [0.65, 0, 0.35, 1] },
+                opacity: { duration: 0.4, delay: 0.5 },
+              }}
+            >
+              <div className="absolute right-0 top-0 flex h-full w-[200%] flex-col items-center justify-center px-4 text-center">
+                <p className="text-[11px] font-bold uppercase tracking-[0.45em] text-black/70">
+                  Reviews
+                </p>
+                <p
+                  className="mt-2 whitespace-nowrap font-extrabold leading-none text-black"
+                  style={{ fontSize: 'clamp(1.6rem, 5vw, 4rem)' }}
+                >
+                  Word of mouth
+                </p>
+              </div>
+            </motion.div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       {/* Footer below — so there is room to scroll past the section */}
