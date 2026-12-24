@@ -17,7 +17,7 @@ const WORDS: string[] = [
 ]
 
 const LOOP_MS = 14500
-const FACE = { x: 0.45, y: 0.38 } // focal point inside the portrait
+const FACE = { x: 0.48, y: 0.42 } // focal point inside the portrait
 
 type Ramp = [number, [number, number, number]][]
 const GOLD_RAMP: Ramp = [
@@ -171,7 +171,7 @@ export default function App() {
     }
 
     const drawPortrait = (scale: number, alpha: number) => {
-      if (!portraitCanvas) return
+      if (!portraitCanvas) return null
       const W = canvas.width
       const H = canvas.height
       const pa = portraitCanvas.width / portraitCanvas.height
@@ -192,6 +192,53 @@ export default function App() {
       ctx.globalAlpha = alpha
       ctx.drawImage(portraitCanvas, dx, dy, dw, dh)
       ctx.restore()
+      return { dx, dy, dw, dh }
+    }
+
+    // Touch lens: wherever the pointer rests, that area magnifies so the
+    // tiny "I love you" words there become readable, ringed in gold.
+    const pointer = { x: 0, y: 0, down: false, seen: false }
+    let lensAlpha = 0
+    const drawLens = (tr: { dx: number; dy: number; dw: number; dh: number } | null, dt: number) => {
+      const target = pointer.seen && tr ? 1 : 0
+      lensAlpha += (target - lensAlpha) * Math.min(1, dt * 9)
+      if (!tr || !portraitCanvas || lensAlpha < 0.02) return
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const R = (window.innerWidth < 640 ? 104 : 138) * dpr
+      const zoom = 3.8
+      const px = pointer.x
+      const py = pointer.y
+      // Pointer position in portrait-canvas pixels.
+      const u = ((px - tr.dx) / tr.dw) * portraitCanvas.width
+      const v = ((py - tr.dy) / tr.dh) * portraitCanvas.height
+      const sw = ((2 * R) / zoom / tr.dw) * portraitCanvas.width
+      const sh = ((2 * R) / zoom / tr.dh) * portraitCanvas.height
+      ctx.save()
+      ctx.globalAlpha = lensAlpha
+      ctx.beginPath()
+      ctx.arc(px, py, R, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.filter = 'brightness(1.18) saturate(1.1)'
+      ctx.drawImage(portraitCanvas, u - sw / 2, v - sh / 2, sw, sh, px - R, py - R, 2 * R, 2 * R)
+      ctx.filter = 'none'
+      // Warm glow wash inside the lens.
+      const wash = ctx.createRadialGradient(px, py, R * 0.2, px, py, R)
+      wash.addColorStop(0, 'rgba(255,190,100,0.10)')
+      wash.addColorStop(1, 'rgba(255,150,60,0.02)')
+      ctx.fillStyle = wash
+      ctx.fillRect(px - R, py - R, 2 * R, 2 * R)
+      ctx.restore()
+      // Gold ring + soft outer glow.
+      ctx.save()
+      ctx.globalAlpha = lensAlpha
+      ctx.beginPath()
+      ctx.arc(px, py, R, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(255,205,130,0.9)'
+      ctx.lineWidth = 1.6 * dpr
+      ctx.shadowColor = 'rgba(255,170,70,0.85)'
+      ctx.shadowBlur = 26 * dpr
+      ctx.stroke()
+      ctx.restore()
     }
 
     let lastNow = performance.now()
@@ -204,6 +251,12 @@ export default function App() {
       const H = canvas.height
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       let t = ((now - startRef.current) % LOOP_MS) / 1000
+      // While touching the revealed portrait, hold the moment still so
+      // the lens can explore without the loop fading away.
+      if (pointer.down && t >= 6.6 && t < 13.6) {
+        startRef.current += dt * 1000
+        t = ((now - startRef.current) % LOOP_MS) / 1000
+      }
       ;(window as unknown as { __t: number }).__t = t
       if (reduced) t = 12 // hold on the revealed portrait
 
@@ -234,12 +287,13 @@ export default function App() {
       }
 
       // Phase 3+ — camera pull-out reveals the portrait, hold, fade, loop.
+      let portraitTr: { dx: number; dy: number; dw: number; dh: number } | null = null
       if (t >= 6.6) {
         const reveal = easeInOut(clamp01((t - 6.6) / 3.6))
         let scale = lerp(2.7, 1.0, reveal)
         if (t > 10.2) scale = lerp(1.0, 1.045, clamp01((t - 10.2) / 3.4)) // slow push-in while holding
         const alpha = clamp01((t - 6.6) / 1.6)
-        drawPortrait(scale, alpha)
+        portraitTr = drawPortrait(scale, alpha)
       }
 
       // The big glowing words that start it all (pre-rendered sprite).
@@ -268,6 +322,9 @@ export default function App() {
         ctx.restore()
       }
 
+      // Touch lens over the revealed portrait.
+      drawLens(portraitTr, dt)
+
       // Loop fade.
       if (!reduced && t > 13.6) {
         ctx.fillStyle = `rgba(13,7,5,${clamp01((t - 13.6) / 0.9)})`
@@ -281,21 +338,39 @@ export default function App() {
     }
     raf = requestAnimationFrame(frame)
 
-    const restart = () => {
-      const acc = accumRef.current
-      if (acc) acc.getContext('2d')!.clearRect(0, 0, acc.width, acc.height)
-      spawnedRef.current = 0
-      startRef.current = performance.now()
+    const setPointer = (e: PointerEvent) => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      pointer.x = e.clientX * dpr
+      pointer.y = e.clientY * dpr
+      pointer.seen = true
     }
-    canvas.addEventListener('pointerdown', restart)
+    const onDown = (e: PointerEvent) => {
+      setPointer(e)
+      pointer.down = true
+    }
+    const onMove = (e: PointerEvent) => setPointer(e)
+    const onUp = () => {
+      pointer.down = false
+    }
+    const onLeave = () => {
+      pointer.seen = false
+      pointer.down = false
+    }
+    canvas.addEventListener('pointerdown', onDown)
+    canvas.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointerleave', onLeave)
 
     return () => {
       disposed = true
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
-      canvas.removeEventListener('pointerdown', restart)
+      canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('pointerleave', onLeave)
     }
   }, [])
 
-  return <canvas ref={canvasRef} className="fixed inset-0 cursor-pointer" />
+  return <canvas ref={canvasRef} className="fixed inset-0 cursor-pointer" style={{ touchAction: 'none' }} />
 }
