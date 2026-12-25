@@ -110,7 +110,7 @@ export default function App() {
           src="assets/smoke.webp"
           alt=""
           draggable={false}
-          className="pointer-events-none absolute -bottom-[25%] left-[-18%] z-20 w-[136%] max-w-none select-none opacity-50"
+          className="pointer-events-none absolute -bottom-[6%] left-[-80%] z-20 w-[260%] max-w-none select-none opacity-[0.55] sm:-bottom-[25%] sm:left-[-18%] sm:w-[136%] sm:opacity-50"
           style={{
             transform:
               'translate(calc(var(--mx) * 26px), calc(var(--my) * -8px)) scaleX(-1)',
@@ -118,10 +118,12 @@ export default function App() {
         />
 
         {/* Tiny scattered labels */}
-        {TINY_LABELS.map((l) => (
+        {TINY_LABELS.map((l, i) => (
           <span
             key={l.text}
-            className="pointer-events-none absolute z-10 hidden font-mono text-[9px] tracking-[0.2em] text-white/60 md:block"
+            className={`pointer-events-none absolute z-10 font-mono text-[9px] tracking-[0.2em] text-white/60 ${
+              i === 0 || i === 2 ? 'block' : 'hidden md:block'
+            }`}
             style={{ left: l.left, top: l.top, transform: `rotate(${l.rotate}deg)` }}
           >
             {l.text}
@@ -189,7 +191,7 @@ export default function App() {
         {/* Join button */}
         <motion.button
           onClick={() => go('join')}
-          className="hud-button absolute bottom-[12%] left-1/2 sm:bottom-[6.5%] z-40 flex -translate-x-1/2 items-stretch overflow-hidden bg-black text-white shadow-[0_0_40px_rgba(212,160,23,0.35)]"
+          className="hud-button absolute bottom-[14%] left-1/2 sm:bottom-[6.5%] z-40 flex -translate-x-1/2 items-stretch overflow-hidden bg-black text-white shadow-[0_0_40px_rgba(212,160,23,0.35)]"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.55, ease: [0.22, 1, 0.36, 1] }}

@@ -12,6 +12,8 @@ export const auroraFragment = /* glsl */ `
   uniform float uTime;
   uniform vec2 uMouse;
   uniform float uAspect;
+  uniform float uUvScaleX;
+  uniform float uPortrait;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -61,7 +63,9 @@ export const auroraFragment = /* glsl */ `
   }
 
   void main() {
-    vec2 uv = vUv;
+    // Portrait: remap the thin center slice of the plane back to the
+    // wide uv band desktop sees, so nebula + ribbon composition match.
+    vec2 uv = vec2(0.5 + (vUv.x - 0.5) * uUvScaleX, vUv.y);
     uv.x *= uAspect;
     vec2 p = uv + uMouse * 0.03;
 
@@ -72,15 +76,28 @@ export const auroraFragment = /* glsl */ `
     col += vec3(0.05, 0.035, 0.015) * smoothstep(0.55, 0.95, neb2) * 0.5;
     col += vec3(0.08, 0.05, 0.015) * smoothstep(0.6, 1.0, neb * neb2 * 2.2) * 0.4;
 
-    // Aurora ribbons behind the halo and shoulders.
-    col += ribbon(p, 0.575, 0.045, 0.038, 1.7, 0.42);
-    col += ribbon(p, 0.495, 0.06, 0.06, 4.3, 0.24);
+    // Aurora ribbons behind the halo and shoulders. Portrait gets a
+    // strength boost so the ember band reads in the narrow frame.
+    float boost = mix(1.0, 1.55, uPortrait);
+    col += ribbon(p, 0.575, 0.045, 0.038, 1.7, 0.42 * boost);
+    col += ribbon(p, 0.495, 0.06, 0.06, 4.3, 0.24 * boost);
 
-    // Dust sparks.
-    vec2 grid = floor(vUv * vec2(320.0 * uAspect, 320.0));
-    float star = step(0.997, hash(grid));
-    float twinkle = 0.6 + 0.4 * sin(uTime * 2.0 + hash(grid + 7.0) * 40.0);
-    col += vec3(1.0, 0.84, 0.52) * star * twinkle * 0.55;
+    // Dust sparks. Portrait uses screen-space cells with a round
+    // falloff so stars stay dots instead of smeared dashes/blocks.
+    float star;
+    if (uPortrait > 0.5) {
+      vec2 cell = gl_FragCoord.xy / 7.0;
+      vec2 grid = floor(cell);
+      float on = step(0.996, hash(grid));
+      float dot = smoothstep(0.22, 0.05, length(fract(cell) - 0.5));
+      float twinkle = 0.6 + 0.4 * sin(uTime * 2.0 + hash(grid + 7.0) * 40.0);
+      star = on * dot * twinkle * 0.85;
+    } else {
+      vec2 grid = floor(vUv * vec2(320.0 * uAspect, 320.0));
+      float twinkle = 0.6 + 0.4 * sin(uTime * 2.0 + hash(grid + 7.0) * 40.0);
+      star = step(0.997, hash(grid)) * twinkle * 0.55;
+    }
+    col += vec3(1.0, 0.84, 0.52) * star;
 
     // Vignette + grain.
     float vig = smoothstep(1.25, 0.35, length(vUv - 0.5) * 1.6);

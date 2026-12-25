@@ -6,6 +6,13 @@ import { auroraFragment, auroraVertex } from './aurora'
 
 export type MouseRef = { x: number; y: number }
 
+// 1 on phones (portrait), 0 on desktop widths. Desktop composition is
+// approved; every phone adjustment blends in through this factor so
+// landscape rendering stays exactly as approved.
+function phoneFactor(aspect: number) {
+  return THREE.MathUtils.clamp((0.85 - aspect) / 0.3, 0, 1)
+}
+
 function Aurora({ mouse, reduced }: { mouse: React.MutableRefObject<MouseRef>; reduced: boolean }) {
   const mat = useRef<THREE.ShaderMaterial>(null)
   const { viewport } = useThree()
@@ -14,13 +21,20 @@ function Aurora({ mouse, reduced }: { mouse: React.MutableRefObject<MouseRef>; r
       uTime: { value: 0 },
       uMouse: { value: new THREE.Vector2(0, 0) },
       uAspect: { value: 1.6 },
+      uUvScaleX: { value: 1 },
+      uPortrait: { value: 0 },
     }),
     [],
   )
   useFrame((state, dt) => {
     if (!mat.current) return
     if (!reduced) mat.current.uniforms.uTime.value += dt
-    mat.current.uniforms.uAspect.value = viewport.aspect
+    const pf = phoneFactor(viewport.aspect)
+    // Portrait: sample the same wide uv band desktop sees (squeezed
+    // into the phone frame) instead of a thin center slice.
+    mat.current.uniforms.uAspect.value = THREE.MathUtils.lerp(viewport.aspect, 1.6, pf)
+    mat.current.uniforms.uUvScaleX.value = THREE.MathUtils.lerp(1, 1.6 / viewport.aspect, pf)
+    mat.current.uniforms.uPortrait.value = pf > 0.5 ? 1 : 0
     const m = mat.current.uniforms.uMouse.value as THREE.Vector2
     m.x = THREE.MathUtils.lerp(m.x, mouse.current.x, 0.04)
     m.y = THREE.MathUtils.lerp(m.y, mouse.current.y, 0.04)
@@ -73,12 +87,14 @@ function makeMarqueeTexture() {
 function Marquee({ reduced }: { reduced: boolean }) {
   const tex = useMemo(makeMarqueeTexture, [])
   const { viewport } = useThree()
-  const s = Math.min(1, viewport.aspect / 1.25)
+  const pf = phoneFactor(viewport.aspect)
+  const s = THREE.MathUtils.lerp(Math.min(1, viewport.aspect / 1.25), 0.46, pf)
+  const y = THREE.MathUtils.lerp(1.35 + 1.6 * Math.min(1, viewport.aspect / 1.25), 1.5, pf)
   useFrame((_, dt) => {
     if (!reduced) tex.offset.x = (tex.offset.x + dt * 0.022) % 1
   })
   return (
-    <mesh position={[0, 1.35 + 1.6 * s, -4]} scale={[s, s, 1]}>
+    <mesh position={[0, y, -4]} scale={[s, s, 1]}>
       <planeGeometry args={[30, 2.49]} />
       <meshBasicMaterial map={tex} transparent depthWrite={false} opacity={0.96} />
     </mesh>
@@ -121,6 +137,8 @@ function useGlassMaterial() {
 function Halo({ reduced }: { reduced: boolean }) {
   const group = useRef<THREE.Group>(null)
   const glow = useRef<THREE.Mesh>(null)
+  const { viewport } = useThree()
+  const pf = phoneFactor(viewport.aspect)
   const orbA = useRef<THREE.Mesh>(null)
   const orbB = useRef<THREE.Mesh>(null)
   const glass = useGlassMaterial()
@@ -147,7 +165,8 @@ function Halo({ reduced }: { reduced: boolean }) {
       group.current.rotation.y = Math.sin(t * 0.3) * 0.06
     }
     if (glow.current) {
-      const s = 6.4 + Math.sin(t * 0.8) * 0.35
+      const base = THREE.MathUtils.lerp(6.4, 5.0, pf)
+      const s = base + Math.sin(t * 0.8) * 0.35
       glow.current.scale.set(s, s, 1)
     }
     if (orbA.current) orbA.current.position.y = -1.55 + Math.sin(t * 0.7 + 1) * 0.08
@@ -162,7 +181,7 @@ function Halo({ reduced }: { reduced: boolean }) {
           transparent
           depthWrite={false}
           blending={THREE.AdditiveBlending}
-          opacity={0.26}
+          opacity={THREE.MathUtils.lerp(0.26, 0.15, pf)}
         />
       </mesh>
       <mesh material={glass}>
@@ -207,11 +226,18 @@ function FigureAndClouds({
     cur.current.x = THREE.MathUtils.lerp(cur.current.x, reduced ? 0 : mouse.current.x, 0.045)
     cur.current.y = THREE.MathUtils.lerp(cur.current.y, reduced ? 0 : mouse.current.y, 0.045)
     if (group.current) {
-      const s = Math.min(1, viewport.aspect / 1.25)
+      const pf = phoneFactor(viewport.aspect)
+      // Phone: lion bleeds ~128% of frame width (barbells kiss the
+      // edges) so it fills the portrait frame like desktop, instead
+      // of shrinking to a third of the height.
+      const s = Math.min(
+        1,
+        THREE.MathUtils.lerp(viewport.aspect / 1.25, 1.13 * viewport.aspect, pf),
+      )
       group.current.scale.setScalar(s)
       group.current.position.x = cur.current.x * 0.38
       group.current.position.y =
-        cur.current.y * 0.2 + Math.sin(t * 0.5) * 0.05 - (1 - s) * 1.05
+        cur.current.y * 0.2 + Math.sin(t * 0.5) * 0.05 - (1 - s) * THREE.MathUtils.lerp(1.05, 0.9, pf)
       group.current.rotation.y = cur.current.x * 0.03
     }
     if (clouds.current) {
@@ -219,6 +245,7 @@ function FigureAndClouds({
     }
     void dt
   })
+  const pf = phoneFactor(viewport.aspect)
   return (
     <>
       <group ref={group}>
@@ -228,9 +255,20 @@ function FigureAndClouds({
         </mesh>
         <Halo reduced={reduced} />
       </group>
-      <mesh ref={clouds} position={[0, -5.7, 1.05]}>
+      {/* Smoke: texture cloud band is the bottom 35%. On phone raise
+          the plane so that band actually enters the frame bottom. */}
+      <mesh
+        ref={clouds}
+        position={[0, THREE.MathUtils.lerp(-5.7, 0.1, pf), 1.05]}
+        scale={[THREE.MathUtils.lerp(1, 0.5, pf), 1, 1]}
+      >
         <planeGeometry args={[27, 15.43]} />
-        <meshBasicMaterial map={cloudsTex} transparent depthWrite={false} opacity={0.8} />
+        <meshBasicMaterial
+          map={cloudsTex}
+          transparent
+          depthWrite={false}
+          opacity={THREE.MathUtils.lerp(0.8, 0.65, pf)}
+        />
       </mesh>
     </>
   )
