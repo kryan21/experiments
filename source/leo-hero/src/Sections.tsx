@@ -28,7 +28,7 @@ const reviews = [
 
 const gallery = [
   'interior', 'crossfit', 'reception', 'cardio',
-  'floor-new', 'weights', 'reception2', 'floor1',
+  'floor-new', 'rack', 'reception2', 'floor1',
   'member', 'poster',
 ]
 
