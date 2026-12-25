@@ -100,3 +100,9 @@ body {
     transparent 3px 7px
   );
 }
+
+/* R3F canvas defaults to touch-action:none, which traps touch scroll
+   on the hero. The page must always scroll past it. */
+.hud-frame canvas {
+  touch-action: pan-y !important;
+}

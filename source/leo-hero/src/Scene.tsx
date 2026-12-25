@@ -251,7 +251,7 @@ export default function Scene({
       dpr={[1, 1.75]}
       camera={{ fov: 42, position: [0, 0, 10], near: 0.1, far: 60 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      style={{ position: 'absolute', inset: 0 }}
+      style={{ position: 'absolute', inset: 0, touchAction: 'pan-y' }}
     >
       <color attach="background" args={['#0a0703']} />
       <ambientLight intensity={0.5} />
