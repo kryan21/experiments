@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import Scene, { type MouseRef } from './Scene'
+import Sections, { wa } from './Sections'
 
 const TINY_LABELS = [
   { text: 'LF_020', left: '12%', top: '9%', rotate: 0 },
@@ -13,6 +14,9 @@ const TINY_LABELS = [
 export default function App() {
   const mouse = useRef<MouseRef>({ x: 0, y: 0 })
   const frameRef = useRef<HTMLDivElement>(null)
+  const heroRef = useRef<HTMLElement>(null)
+  const [heroActive, setHeroActive] = useState(true)
+  const [menuOpen, setMenuOpen] = useState(false)
   const [coords, setCoords] = useState({ x: 0.5, y: 0.5 })
   const [reduced] = useState(
     () =>
@@ -39,6 +43,23 @@ export default function App() {
     return () => cancelAnimationFrame(raf)
   }, [reduced])
 
+  // Pause the 3D render loop once the hero is scrolled past.
+  useEffect(() => {
+    const el = heroRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      ([entry]) => setHeroActive(entry.isIntersecting),
+      { threshold: 0.02 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  const go = (id: string) => {
+    setMenuOpen(false)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const onMouseMove = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect()
     const nx = (e.clientX - r.left) / r.width
@@ -49,7 +70,12 @@ export default function App() {
   }
 
   return (
-    <main className="fixed inset-0 bg-black p-2 sm:p-3.5">
+    <main className="bg-black">
+      <section
+        ref={heroRef}
+        className="relative h-[100svh] touch-pan-y bg-black p-2 sm:p-3.5"
+        aria-label="Leo Fitness Gym"
+      >
       <div
         ref={frameRef}
         onMouseMove={onMouseMove}
@@ -63,7 +89,7 @@ export default function App() {
           animate={{ filter: 'brightness(1) saturate(1)' }}
           transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }}
         >
-          <Scene mouse={mouse} reduced={reduced} />
+          <Scene mouse={mouse} reduced={reduced} active={heroActive} />
         </motion.div>
 
         {/* Bottom headline, split around the figure */}
@@ -108,7 +134,11 @@ export default function App() {
             <span className="striped-pill block h-4 w-9 rounded-full border border-white/70" />
             <span className="hidden font-mono text-[11px] tracking-[0.3em] text-white sm:inline">EST. HASSAN</span>
           </div>
-          <button className="flex items-center gap-3 text-white">
+          <button
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            className="flex items-center gap-3 text-white"
+          >
             <span className="font-mono text-[11px] tracking-[0.3em]">MENU</span>
             <span className="flex flex-col gap-[5px]">
               <span className="block h-px w-6 bg-white" />
@@ -158,6 +188,7 @@ export default function App() {
 
         {/* Join button */}
         <motion.button
+          onClick={() => go('join')}
           className="hud-button absolute bottom-[12%] left-1/2 sm:bottom-[6.5%] z-40 flex -translate-x-1/2 items-stretch overflow-hidden bg-black text-white shadow-[0_0_40px_rgba(212,160,23,0.35)]"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
@@ -184,7 +215,71 @@ export default function App() {
         <p className="absolute bottom-5 right-14 z-30 hidden font-mono text-[9px] uppercase tracking-[0.35em] text-white/40 lg:block">
           Experiment 010 — KRYAN
         </p>
+
+        {/* Scroll cue */}
+        <button
+          onClick={() => go('programs')}
+          aria-label="Scroll to programs"
+          className="absolute bottom-5 left-14 z-30 hidden items-center gap-2 font-mono text-[9px] uppercase tracking-[0.35em] text-white/50 transition hover:text-[#f5c542] lg:flex"
+        >
+          Scroll <span className="animate-bounce">↓</span>
+        </button>
       </div>
+
+      {/* Menu overlay, HUD style */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-black/92 backdrop-blur-sm">
+          <div className="flex items-center justify-between p-5 sm:p-7">
+            <span className="font-display text-[13px] font-bold tracking-[0.45em] text-white">
+              LEO <span className="text-[#f5c542]">FITNESS</span>
+            </span>
+            <button
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+              className="font-mono text-[11px] tracking-[0.3em] text-white"
+            >
+              CLOSE ✕
+            </button>
+          </div>
+          <nav className="flex flex-1 flex-col items-start justify-center gap-2 px-8 sm:px-14">
+            {[
+              ['Programs', 'programs'],
+              ['Coach', 'coach'],
+              ['Gallery', 'gallery'],
+              ['Reviews', 'reviews'],
+              ['Visit', 'visit'],
+              ['Join Now', 'join'],
+            ].map(([label, id], i) => (
+              <motion.button
+                key={id}
+                initial={{ opacity: 0, x: -28 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: i * 0.06, duration: 0.45 }}
+                onClick={() => go(id)}
+                className="group flex items-baseline gap-4 text-left"
+              >
+                <span className="font-mono text-[10px] tracking-[0.3em] text-[#f5c542]">
+                  0{i + 1}
+                </span>
+                <span className="font-display text-4xl font-extrabold uppercase leading-tight text-white transition group-hover:text-[#f5c542] sm:text-6xl">
+                  {label}
+                </span>
+              </motion.button>
+            ))}
+            <a
+              href={wa('Hi Leo Fitness Gym, I want to join. Please share membership details.')}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-8 font-mono text-[11px] tracking-[0.3em] text-[#25d366]"
+            >
+              WHATSAPP 080886 98383 &gt;&gt;&gt;
+            </a>
+          </nav>
+        </div>
+      )}
+      </section>
+
+      <Sections />
     </main>
   )
 }

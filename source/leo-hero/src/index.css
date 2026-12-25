@@ -43,12 +43,35 @@
   --font-mono: "Space Mono", monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
 html, body, #root {
-  height: 100%;
   background: #000;
   color: #fff;
   font-family: var(--font-sans);
-  overscroll-behavior: none;
+}
+body {
+  overflow-x: hidden;
+}
+
+.gold-text {
+  background: linear-gradient(100deg, #b07d10, #f5c542 45%, #ffe6a8 60%, #d4a017);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes marquee-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.marquee-track {
+  animation: marquee-slide 22s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track { animation: none; }
+  html { scroll-behavior: auto; }
 }
 
 ::selection { background: #d4a017; color: #000; }

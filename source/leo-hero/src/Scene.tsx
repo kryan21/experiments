@@ -239,12 +239,15 @@ function FigureAndClouds({
 export default function Scene({
   mouse,
   reduced,
+  active = true,
 }: {
   mouse: React.MutableRefObject<MouseRef>
   reduced: boolean
+  active?: boolean
 }) {
   return (
     <Canvas
+      frameloop={active ? 'always' : 'never'}
       dpr={[1, 1.75]}
       camera={{ fov: 42, position: [0, 0, 10], near: 0.1, far: 60 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
