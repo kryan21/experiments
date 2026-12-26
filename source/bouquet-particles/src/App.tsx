@@ -490,8 +490,8 @@ export default function App() {
         className="pointer-events-none absolute inset-0 bg-black"
         style={{ opacity: fade }}
       />
-      <div className="pointer-events-none absolute bottom-4 left-5 text-[10px] tracking-[0.35em] text-white/35">
-        EXPERIMENT 011 — KRYAN
+      <div className="pointer-events-none absolute bottom-4 left-5 text-[11px] tracking-[0.18em] text-white/50">
+        ily ily ilu so much chotuuu
       </div>
     </main>
   )
