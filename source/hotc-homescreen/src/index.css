@@ -73,3 +73,13 @@ body {
     scroll-behavior: auto;
   }
 }
+
+/* Soul+Cinema diagonal band: parallelogram clip, cream wedges show through. */
+.soul-clip {
+  clip-path: polygon(0 0, 100% 6%, 100% 100%, 0 94%);
+}
+@media (min-width: 768px) {
+  .soul-clip {
+    clip-path: polygon(0 0, 100% 11%, 100% 100%, 0 89%);
+  }
+}

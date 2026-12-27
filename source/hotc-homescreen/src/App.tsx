@@ -69,6 +69,66 @@ const fadeUp = {
   transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1] as const },
 }
 
+function SoulCinema({ reduced }: { reduced: boolean }) {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+
+  // Play only while on screen.
+  useEffect(() => {
+    const video = videoRef.current
+    const section = sectionRef.current
+    if (!video || !section || reduced) return
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) video.play().catch(() => {})
+        else video.pause()
+      },
+      { threshold: 0.15 },
+    )
+    io.observe(section)
+    return () => io.disconnect()
+  }, [reduced])
+
+  return (
+    <section
+      ref={sectionRef}
+      aria-label="Soul and cinema"
+      className="soul-clip relative flex h-[78svh] items-center justify-center overflow-hidden bg-black md:h-[92svh]"
+    >
+      <video
+        ref={videoRef}
+        className="absolute inset-0 h-full w-full object-cover [filter:grayscale(1)_contrast(1.05)_brightness(0.85)]"
+        src="assets/soul-cinema.mp4"
+        poster="assets/soul-cinema-poster.webp"
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        autoPlay={!reduced}
+        aria-hidden="true"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-black/25" aria-hidden="true" />
+      <motion.div
+        {...fadeUp}
+        className="relative z-10 px-6 text-center text-white md:px-10"
+      >
+        <h2 className="font-serif text-[34px] font-medium uppercase leading-none tracking-[0.06em] md:text-[72px]">
+          Soul
+          <span className="mx-[0.08em] align-baseline text-[0.62em] font-normal">+</span>
+          Cinema
+        </h2>
+        <p className="mx-auto mt-7 max-w-[720px] font-serif text-[15px] leading-[1.9] md:mt-9 md:text-[17px]">
+          No two weddings breathe alike, and neither do our films. For years
+          this house has quietly raised the bar for how a celebration is
+          told on screen. We have been welcomed into so many cultures,
+          rituals and faraway places, trusted with stories that still
+          overwhelm us, every single time.
+        </p>
+      </motion.div>
+    </section>
+  )
+}
+
 export default function App() {
   const [slide, setSlide] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -437,10 +497,14 @@ export default function App() {
             ),
           )}
         </div>
-        <p className="py-10 text-center font-sans text-[10px] uppercase tracking-[0.3em] text-[#111111]/45">
-          Experiment 012 — KRYAN
-        </p>
       </section>
+
+      {/* ---------- SOUL + CINEMA ---------- */}
+      <SoulCinema reduced={reduced} />
+
+      <p className="bg-[#F6EEE1] py-10 text-center font-sans text-[10px] uppercase tracking-[0.3em] text-[#111111]/45">
+        Experiment 012 — KRYAN
+      </p>
     </main>
   )
 }
