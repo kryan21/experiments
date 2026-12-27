@@ -314,6 +314,88 @@ export default function App() {
         </motion.p>
       </section>
 
+      {/* ---------- MODERN APPROACH : Didone headline, B&W columns, press row ---------- */}
+      <section
+        aria-label="A modern approach to an age old tradition"
+        className="relative bg-[#F6EEE1] px-5 pb-20 pt-16 md:px-[3.5vw] md:pb-[100px] md:pt-[90px]"
+      >
+        <motion.h2
+          {...fadeUp}
+          className="relative z-10 text-center font-serif font-medium uppercase leading-[0.98] tracking-[0.01em] text-[#111111] text-[clamp(26px,7.8vw,34px)] md:text-[clamp(40px,5.2vw,84px)]"
+        >
+          <span className="block">A Modern Approach</span>
+          <span className="block">
+            <em className="relative z-10 mr-[-0.32em] inline-block translate-y-[0.1em] align-baseline font-medium lowercase italic tracking-normal text-[0.6em]">
+              to an
+            </em>{' '}
+            Age Old Tradition
+          </span>
+        </motion.h2>
+
+        <div className="mt-10 grid grid-cols-1 gap-10 md:mt-0 md:grid-cols-[27%_36.5%_30%] md:gap-[3.25%]">
+          <motion.img
+            {...fadeUp}
+            src="assets/approach-left.webp"
+            alt="Black and white portrait of a bride, henna hand near her face"
+            draggable={false}
+            className="block aspect-[3/4] w-full select-none object-cover md:mt-[54px]"
+          />
+          <motion.div {...fadeUp} className="md:mt-[54px]">
+            <p className="font-serif text-[17px] font-medium leading-[1.9] text-[#111111] md:text-[17.5px]">
+              Regarded as a benchmark for modern wedding photography and
+              filmmaking, this house has quietly reshaped how India celebrates
+              love, season after season. For nearly a decade, its photographs
+              and films have stayed timeless, living on in the memories of
+              thousands of families, long after the music fades.
+            </p>
+            <p className="mt-7 font-serif text-[17px] font-medium leading-[1.9] text-[#111111] md:text-[17.5px]">
+              Honoured as wedding filmmaker of the year, four years running,
+              alongside a shelf of other awards, it remains the only wedding
+              film company of its kind listed on IMDb for its celebrated work.
+            </p>
+          </motion.div>
+          <motion.img
+            {...fadeUp}
+            transition={{ ...fadeUp.transition, delay: 0.1 }}
+            src="assets/approach-right.webp"
+            alt="Black and white photograph of a bride in a long veil on a villa terrace above a lake"
+            draggable={false}
+            className="relative z-0 block aspect-[7/5] w-full select-none object-cover md:-mt-[64px]"
+          />
+        </div>
+
+        {/* Press mastheads, recreated as type */}
+        <motion.div
+          {...fadeUp}
+          aria-label="As featured in"
+          className="mt-14 flex flex-wrap items-center justify-center gap-x-7 gap-y-5 text-[#6f6f6f] md:ml-[30.5%] md:-mt-[52px] md:justify-start"
+        >
+          <span className="font-serif text-[36px] font-bold leading-none tracking-[0.08em] md:text-[42px]">
+            VOGUE
+          </span>
+          <span
+            className="inline-block origin-left font-sans text-[30px] font-semibold uppercase leading-none tracking-[-0.02em] md:text-[35px]"
+            style={{ transform: 'scaleX(0.78)', marginRight: "-1.5em" }}
+          >
+            Cosmopolitan
+          </span>
+          <span className="bg-[#6f6f6f] px-2 py-1 font-sans text-[26px] font-semibold uppercase leading-none text-[#F6EEE1] md:text-[30px]">
+            Hello!
+          </span>
+          <span className="relative pb-2 font-serif text-[38px] font-medium uppercase leading-none tracking-[0.04em] md:text-[44px]">
+            Brides
+            <span className="absolute -bottom-0.5 right-0.5 text-[9px] font-medium uppercase tracking-[0.32em]">
+              Today
+            </span>
+          </span>
+          <span className="bg-[#6f6f6f] px-2 py-1 font-sans text-[14px] font-semibold uppercase leading-[1.08] text-[#F6EEE1] md:text-[16px]">
+            Travel+
+            <br />
+            Leisure
+          </span>
+        </motion.div>
+      </section>
+
       {/* ---------- GRID STRIP ---------- */}
       <section aria-label="Selected frames" className="bg-[#F6EEE1]">
         <div className="grid grid-cols-2 gap-[4px] bg-[#F6EEE1] md:grid-cols-5">
